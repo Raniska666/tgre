@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ru" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Telegram Casino Demo – Step 1</title>
+
+  <!-- TODO: Telegram WebApp SDK -->
+  <!-- <script src="https://telegram.org/js/telegram-web-app.js"></script> -->
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    body { box-sizing: border-box; }
+    * { font-family: 'Inter', sans-serif; }
+
+    /* TODO: replace hardcoded background with Telegram theme variables */
+    .telegram-bg {
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    }
+  </style>
+</head>
+
+<body class="h-full telegram-bg text-white">
+  <div class="min-h-full p-4">
+    <h1 id="casino-name" class="text-xl font-bold">Fortune Casino</h1>
+    <p id="welcome-message" class="text-gray-300 text-sm">
+      🎲 Добро пожаловать в казино!
+    </p>
+
+    <div class="mt-6">
+      <button id="spin-btn" class="px-4 py-3 rounded-xl bg-indigo-600 font-bold">
+        🎰 КРУТИТЬ
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /*
+    ==============================
+    PHASE 1 PLAN:
+    1. Add Telegram WebApp SDK
+    2. Init TelegramContext
+    3. Apply Telegram theme
+    4. Add haptic feedback
+    5. Add MainButton logic
+    ==============================
+    */
+
+    // TODO: TelegramContext module
+    // TODO: initApp() entry point
+
+    // TEMP: demo state
+    const gameState = {
+      balance: 10000,
+      telegramUserId: null,
+    };
+
+    // TODO: replace with initApp()
+    console.log("Demo loaded in browser mode");
+  </script>
+</body>
+</html>

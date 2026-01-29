@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="ru" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Flappy Bird — Telegram Mini App</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: 'Inter', sans-serif;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #1f2937 0%, #0f172a 60%, #030712 100%);
+      color: #f9fafb;
+    }
+
+    .game-shell {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    .game-panel {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 24px;
+      padding: 20px;
+      box-shadow: 0 20px 60px rgba(15, 23, 42, 0.5);
+    }
+
+    canvas {
+      width: 100%;
+      max-height: 70vh;
+      border-radius: 18px;
+      background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 45%, #22c55e 45%, #16a34a 100%);
+      display: block;
+    }
+
+    .pill {
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 12px;
+    }
+
+    .cta-button {
+      background: #f97316;
+      color: #0f172a;
+      padding: 10px 18px;
+      border-radius: 12px;
+      font-weight: 700;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      box-shadow: 0 10px 20px rgba(249, 115, 22, 0.35);
+    }
+
+    .cta-button:hover {
+      transform: translateY(-1px) scale(1.01);
+      box-shadow: 0 16px 28px rgba(249, 115, 22, 0.4);
+    }
+
+    .cta-button:active {
+      transform: translateY(1px) scale(0.99);
+    }
+  </style>
+</head>
+
+<body>
+  <div class="game-shell">
+    <header class="mb-6">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p class="text-sm uppercase tracking-[0.3em] text-slate-400">Telegram Mini Game</p>
+          <h1 class="text-3xl font-extrabold">Flappy Bird</h1>
+          <p class="text-slate-300 mt-2 max-w-xl">
+            Управляй птичкой тапами или пробелом, избегай труб и набирай очки. Готов к взлёту?
+          </p>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="pill">Лучший счёт: <span id="best-score">0</span></div>
+          <button id="restart-btn" class="cta-button">Начать заново</button>
+        </div>
+      </div>
+    </header>
+
+    <section class="game-panel">
+      <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+        <div class="flex items-center gap-3">
+          <div class="pill">Счёт: <span id="score">0</span></div>
+          <div class="pill">Скорость: <span id="speed">1.0x</span></div>
+        </div>
+        <div class="text-sm text-slate-300">
+          Нажми «Старт», тапни по экрану или пробел — птичка взлетает.
+        </div>
+      </div>
+      <canvas id="game" width="900" height="520" aria-label="Flappy Bird game"></canvas>
+      <div class="mt-4 flex flex-wrap items-center gap-3">
+        <button id="start-btn" class="cta-button">Старт</button>
+        <p id="status" class="text-sm text-slate-300">Нажми «Старт», пробел или тапни, чтобы начать.</p>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const context = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const bestScoreEl = document.getElementById('best-score');
+    const speedEl = document.getElementById('speed');
+    const statusEl = document.getElementById('status');
+    const restartBtn = document.getElementById('restart-btn');
+    const startBtn = document.getElementById('start-btn');
+
+    const settings = {
+      gravity: 0.4,
+      flapStrength: -7.5,
+      pipeGap: 160,
+      pipeWidth: 70,
+      pipeInterval: 1300,
+      floorHeight: 70,
+      speed: 3.2,
+    };
+
+    const bird = {
+      x: 160,
+      y: 200,
+      radius: 18,
+      velocity: 0,
+    };
+
+    let pipes = [];
+    let lastPipeTime = 0;
+    let score = 0;
+    let bestScore = 0;
+    let running = false;
+    let gameOver = false;
+    let lastFrameTime = 0;
+
+    const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+
+    const resetGame = () => {
+      bird.y = 200;
+      bird.velocity = 0;
+      pipes = [];
+      lastPipeTime = 0;
+      score = 0;
+      running = false;
+      gameOver = false;
+      lastFrameTime = 0;
+      updateHUD();
+      statusEl.textContent = 'Нажми «Старт», пробел или тапни, чтобы начать.';
+      drawScene(0);
+    };
+
+    const startGame = () => {
+      if (!running) {
+        running = true;
+        gameOver = false;
+        statusEl.textContent = 'Держись и избегай труб!';
+        lastFrameTime = performance.now();
+        requestAnimationFrame(loop);
+      }
+    };
+
+    const updateHUD = () => {
+      scoreEl.textContent = score.toString();
+      bestScoreEl.textContent = bestScore.toString();
+      speedEl.textContent = `${(settings.speed / 3.2).toFixed(1)}x`;
+    };
+
+    const spawnPipe = () => {
+      const minHeight = 80;
+      const maxHeight = canvas.height - settings.floorHeight - settings.pipeGap - minHeight;
+      const topHeight = Math.floor(Math.random() * (maxHeight - minHeight + 1)) + minHeight;
+      pipes.push({
+        x: canvas.width + settings.pipeWidth,
+        topHeight,
+        scored: false,
+      });
+    };
+
+    const flap = () => {
+      if (gameOver) {
+        resetGame();
+        startGame();
+        return;
+      }
+      if (!running) {
+        startGame();
+      }
+      bird.velocity = settings.flapStrength;
+    };
+
+    const checkCollision = () => {
+      const floorY = canvas.height - settings.floorHeight;
+      if (bird.y + bird.radius >= floorY) {
+        bird.y = floorY - bird.radius;
+        return true;
+      }
+      if (bird.y - bird.radius <= 0) {
+        bird.y = bird.radius;
+        bird.velocity = 0;
+      }
+
+      return pipes.some((pipe) => {
+        const pipeTop = pipe.topHeight;
+        const pipeBottom = pipe.topHeight + settings.pipeGap;
+        const withinX = bird.x + bird.radius > pipe.x && bird.x - bird.radius < pipe.x + settings.pipeWidth;
+        const hitsTop = bird.y - bird.radius < pipeTop;
+        const hitsBottom = bird.y + bird.radius > pipeBottom;
+        return withinX && (hitsTop || hitsBottom);
+      });
+    };
+
+    const updateScore = () => {
+      pipes.forEach((pipe) => {
+        if (!pipe.scored && pipe.x + settings.pipeWidth < bird.x) {
+          pipe.scored = true;
+          score += 1;
+          if (score > bestScore) {
+            bestScore = score;
+          }
+        }
+      });
+    };
+
+    const drawBird = () => {
+      context.save();
+      context.translate(bird.x, bird.y);
+      context.rotate(clamp(bird.velocity / 10, -0.6, 0.6));
+      context.fillStyle = '#facc15';
+      context.beginPath();
+      context.arc(0, 0, bird.radius, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = '#0f172a';
+      context.beginPath();
+      context.arc(6, -4, 4, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = '#f97316';
+      context.beginPath();
+      context.moveTo(10, 2);
+      context.lineTo(22, 6);
+      context.lineTo(10, 10);
+      context.closePath();
+      context.fill();
+      context.restore();
+    };
+
+    const drawPipes = () => {
+      pipes.forEach((pipe) => {
+        context.fillStyle = '#14532d';
+        context.fillRect(pipe.x, 0, settings.pipeWidth, pipe.topHeight);
+        const bottomY = pipe.topHeight + settings.pipeGap;
+        context.fillRect(pipe.x, bottomY, settings.pipeWidth, canvas.height - settings.floorHeight - bottomY);
+        context.fillStyle = '#16a34a';
+        context.fillRect(pipe.x - 6, pipe.topHeight - 12, settings.pipeWidth + 12, 12);
+        context.fillRect(pipe.x - 6, bottomY, settings.pipeWidth + 12, 12);
+      });
+    };
+
+    const drawFloor = () => {
+      const floorY = canvas.height - settings.floorHeight;
+      context.fillStyle = '#166534';
+      context.fillRect(0, floorY, canvas.width, settings.floorHeight);
+      context.fillStyle = '#14532d';
+      context.fillRect(0, floorY + 12, canvas.width, settings.floorHeight - 12);
+    };
+
+    const drawScene = () => {
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      drawPipes();
+      drawFloor();
+      drawBird();
+      if (gameOver) {
+        context.fillStyle = 'rgba(15, 23, 42, 0.8)';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.fillStyle = '#f8fafc';
+        context.font = '700 42px Inter';
+        context.textAlign = 'center';
+        context.fillText('Игра окончена', canvas.width / 2, canvas.height / 2 - 10);
+        context.font = '400 20px Inter';
+        context.fillText('Тапни или нажми пробел, чтобы начать заново', canvas.width / 2, canvas.height / 2 + 30);
+      }
+    };
+
+    const loop = (timestamp) => {
+      if (!running) {
+        return;
+      }
+      const delta = timestamp - lastFrameTime;
+      lastFrameTime = timestamp;
+      const speedMultiplier = 1 + score / 25;
+      settings.speed = 3.2 * speedMultiplier;
+
+      if (timestamp - lastPipeTime > settings.pipeInterval) {
+        spawnPipe();
+        lastPipeTime = timestamp;
+      }
+
+      bird.velocity += settings.gravity;
+      bird.y += bird.velocity;
+
+      pipes = pipes
+        .map((pipe) => ({
+          ...pipe,
+          x: pipe.x - settings.speed,
+        }))
+        .filter((pipe) => pipe.x + settings.pipeWidth > 0);
+
+      updateScore();
+      const collided = checkCollision();
+      if (collided) {
+        running = false;
+        gameOver = true;
+        statusEl.textContent = `Финиш! Твой счёт: ${score}`;
+      }
+
+      drawScene();
+      updateHUD();
+
+      if (running) {
+        requestAnimationFrame(loop);
+      }
+    };
+
+    const handleInput = (event) => {
+      if (event.type === 'keydown' && event.code !== 'Space') {
+        return;
+      }
+      event.preventDefault();
+      flap();
+    };
+
+    window.addEventListener('keydown', handleInput);
+    canvas.addEventListener('pointerdown', handleInput);
+    startBtn.addEventListener('click', () => {
+      flap();
+    });
+    restartBtn.addEventListener('click', () => {
+      resetGame();
+      startGame();
+    });
+
+    resetGame();
+  </script>
+</body>
+</html>
